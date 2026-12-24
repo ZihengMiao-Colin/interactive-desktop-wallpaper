@@ -942,6 +942,7 @@ Phases 26 and 27 packaged as **v1.5.1** (2026-12-24). Fixes only, no new feature
 
 - Installer wizard: opened to the first page ("Kirie 壁纸 安装", version 1.5.1), then canceled; it exited normally.
 - Not tested: going through the whole installation (v1.5.0 is installed on this machine and would be replaced; the installer script is the same as v1.5.0's).
+- Published (2026-12-24; the user had said in advance to upload it once the tests passed): https://github.com/ZihengMiao-Colin/interactive-desktop-wallpaper/releases/tag/v1.5.1 , titled "Kirie 壁纸 v1.5.1"; tag `v1.5.1` points to `cb2eb34` and is Latest. The asset's size and SHA-256 match the ones above; the page and the download work without signing in, and `releases/latest` goes to v1.5.1. The user updates the copies on 123pan and Quark Drive.
 
 ### ✅ Phase 5 — Wrap-up (2026-11-10)
 - [x] Deleted `生成深度图.bat` (the "generate depth map" batch file): the app generates depth maps itself, and the bat still offered base / large models that have long been gone.

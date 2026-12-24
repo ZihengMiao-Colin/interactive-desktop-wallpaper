@@ -939,6 +939,7 @@ Electron 桌面应用：用户选一张图片 → 用 Depth Anything V2（ONNX�
 
 - 安装向导：打开到第一页（"Kirie 壁纸 安装"，版本 1.5.1）就取消，正常退出。
 - 没测：走完安装（本机装着 v1.5.0，装了会替换掉；安装脚本和 v1.5.0 一样）。
+- 已发布（2026-12-24，用户事先说了测试没问题就直接传）：https://github.com/ZihengMiao-Colin/interactive-desktop-wallpaper/releases/tag/v1.5.1 ，标题"Kirie 壁纸 v1.5.1"，tag `v1.5.1` 指向 `cb2eb34`，是 Latest。附件的大小和 SHA-256 和上面一致；没登录也能打开页面和下载附件，`releases/latest` 跳到 v1.5.1。123 云盘和夸克网盘上的安装包由用户自己更新。
 
 ### ✅ 阶段 5 — 收尾（2026-11-10）
 - [x] 删掉 `生成深度图.bat`：应用自己能生成深度图，它还在选早就没有的 base / large 模型。
