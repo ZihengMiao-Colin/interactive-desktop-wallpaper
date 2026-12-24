@@ -106,7 +106,7 @@ For architecture details, known issues and the development plan, see [PROJECT_NO
 - **Depth occlusion**: each element pixel is compared against the depth of the background content actually shown at that pixel, so occlusion edges follow foreground objects as the mouse moves.
 - **Animated images**: decoded with Chromium's built-in WebCodecs `ImageDecoder`, no third-party library.
 - **UI**: terminal style in black, white and gray with a cyan accent (square panels, a color bar plus a thin frame, serif Chinese page titles with a few small English labels); all styling lives in CSS variables in `ui/tokens.css`. Fonts are bundled, both under the SIL OFL: Noto Serif SC and Saira, from [Fontsource](https://fontsource.org/).
-- **Data**: config lives in `%APPDATA%/interactive-desktop-wallpaper/config.json`; imported assets are copied into `custom_elements/` in the same folder, so moving the original files does not break anything. My wallpapers, the playlist and the video effect only store paths, plus each file's NTFS file ID (`file_ids.json`) so a moved file can be found again.
+- **Data**: config lives in `%APPDATA%/interactive-desktop-wallpaper/config.json`, with an automatic backup (`config.backup.json`) next to it; imported assets are copied into `custom_elements/` in the same folder, so moving the original files does not break anything. My wallpapers, the playlist and the video effect only store paths, plus each file's NTFS file ID (`file_ids.json`) so a moved file can be found again.
 
 ## License
 

@@ -231,6 +231,7 @@ function registerIpcListeners() {
         clearTimeout(wakeTimer);
         Scene.app.ticker.stop();
         videoOverlayManager.pause();
+        vinylManager.setPaused(true);
         elementsLayer.pause(performance.now());
         syncVideoPlayback();
         if (!info.silent) UI.showToast('壁纸已暂停（检测到全屏应用）', 2000);
@@ -240,6 +241,7 @@ function registerIpcListeners() {
         renderPaused = false;
         pauseReason = null;
         videoOverlayManager.resume();
+        vinylManager.setPaused(false);
         elementsLayer.resume(performance.now());
         syncVideoPlayback();
         wake();

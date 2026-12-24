@@ -81,6 +81,8 @@ class VinylPlayerManager {
         this.shift = { x: 0, y: 0 };
         /** 摆放窗口里只显示外观，不加载、不播放音乐 */
         this.previewOnly = false;
+        /** 壁纸暂停中：画面上的动作都停住，音乐照放 */
+        this.paused = false;
         /** 要改配置（换歌、停下）时调用；壁纸页设成保存配置，没设时（浏览器预览）直接应用 */
         this.onRequestChange = null;
         /** 播放进度变了时调用（壁纸页设成发给设置页的进度条）：{ path, currentTime, duration, playing } */
@@ -369,6 +371,18 @@ class VinylPlayerManager {
         this.lift(false);
     }
 
+    /**
+     * 壁纸暂停（被全屏程序挡住、锁屏、摆放元素）时没人看得见：唱片、波形条、唱臂都停住，音乐照放。
+     * 恢复后唱片从停住的地方接着转，唱臂在下一次进度更新时跟上。
+     */
+    setPaused(paused) {
+        this.paused = paused;
+        if (this.widget) this.widget.classList.toggle('paused', paused);
+        if (!this.recordAnim) return;
+        if (paused) this.recordAnim.pause();
+        else this.recordAnim.play();
+    }
+
     /** 隐藏唱片机：立刻停下，唱臂直接回到停靠位（看不见，不用播动画） */
     reset() {
         this.seq++;
@@ -426,7 +440,7 @@ class VinylPlayerManager {
 
     /** 播放中唱臂随进度往里走；循环回到开头时抬臂回到外圈重新放下 */
     followProgress() {
-        if (!this.tracking) return;
+        if (!this.tracking || this.paused) return;
         const p = this.progress();
         const wrapped = p < this.lastProgress - 0.2;
         this.lastProgress = p;
@@ -498,6 +512,7 @@ class VinylPlayerManager {
             [{ transform: `rotate(${from}deg)` }, { transform: `rotate(${from + ramp.delta}deg)` }],
             { duration: ramp.duration, easing: `cubic-bezier(${ramp.easing.join(', ')})`, fill: 'forwards' });
         this.recordAnim = anim;
+        if (this.paused) anim.pause();
         anim.onfinish = () => {
             if (this.recordAnim !== anim) return;
             const end = from + ramp.delta;
@@ -511,6 +526,7 @@ class VinylPlayerManager {
         this.recordAnim = this.record.animate(
             [{ transform: `rotate(${from}deg)` }, { transform: `rotate(${from + 360}deg)` }],
             { duration: 360 / RECORD_SPEED, iterations: Infinity });
+        if (this.paused) this.recordAnim.pause();
     }
 
     /** 停掉旋转动画，唱片停在 angle 度 */
@@ -668,7 +684,8 @@ class VinylPlayerManager {
     applyLayout() {
         if (!this.widget || this.widget.style.display === 'none') return;
         const { position, scale } = this.layout;
-        this.widget.className = `vinyl-widget pos-${position}`;
+        // 每次改配置（包括自动换到下一首）都会走到这里，壁纸暂停中的话 paused 要留着
+        this.widget.className = `vinyl-widget pos-${position}${this.paused ? ' paused' : ''}`;
         if (position === 'custom') {
             const w = this.widget.offsetWidth;
             const h = this.widget.offsetHeight;

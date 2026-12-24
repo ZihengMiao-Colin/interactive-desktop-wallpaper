@@ -41,6 +41,9 @@ const Scene = (() => {
     });
     // 壁纸不需要跟着高刷新率屏幕（比如 240Hz）满帧渲染，有动画时最多 60 帧
     app.ticker.maxFPS = MAX_FPS;
+    // 用不到 Pixi 的鼠标事件（桌面上收不到鼠标，摆放窗口自己监听）。
+    // 不关的话它按屏幕刷新率一直空转，app.ticker 停了也不停
+    app.renderer.events.setTargetElement(null);
     document.body.appendChild(app.view);
 
     /** 背景全屏精灵（本身是白色贴图，画面完全由滤镜采样得到） */

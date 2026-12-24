@@ -278,7 +278,8 @@ class VideoOverlayManager {
                 this.canvas.style.display = 'block';
                 this.canvas.style.opacity = (this.config.opacity !== undefined) ? this.config.opacity : 0.85;
             }
-            this._startChromaLoop();
+            // 壁纸暂停中先不画，恢复时 resume() 会开始
+            if (!this.isPaused) this._startChromaLoop();
         } else {
             // Screen 滤色模式：直接显示原生 video（GPU 硬件解码混合，0额外开销）
             this._stopChromaLoop();

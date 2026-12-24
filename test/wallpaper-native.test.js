@@ -9,7 +9,9 @@ childProcess.spawn = () => {
     throw Object.assign(new Error('spawn EPERM'), { code: 'EPERM' });
 };
 
-const { injectToWallpaperLayer, findWallpaperWorker, toHwndNumber, showBehindOtherWindows, describeWallpaperWindow } = require('../src/wallpaper-native');
+const {
+    injectToWallpaperLayer, findWallpaperWorker, toHwndNumber, showBehindOtherWindows, describeWallpaperWindow, isDesktopReady,
+} = require('../src/wallpaper-native');
 
 const DESKTOP_ROOT = 0x1000C;
 const SHELL_PID = 100;
@@ -400,4 +402,22 @@ test('诊断：兜底模式下是顶层窗口，写出下面紧挨着谁', async
 
 test('诊断：窗口句柄无效时写一行说明', () => {
     assert.deepEqual(describeWallpaperWindow(null, { api: fakeDesktop([]) }), ['invalid window handle']);
+});
+
+// ==================== 资源管理器重启后等桌面 ====================
+
+test('isDesktopReady：图标层在 Progman 里、在顶层 WorkerW 里，都算桌面起来了', () => {
+    assert.equal(isDesktopReady({ api: fakeDesktop(modernDesktop()) }), true);
+    assert.equal(isDesktopReady({ api: fakeDesktop([
+        { hwnd: 0x20, cls: 'WorkerW' },
+        { hwnd: 0x21, cls: 'SHELLDLL_DefView', parent: 0x20 },
+        { hwnd: 0x10, cls: 'Progman' },
+    ]) }), true);
+});
+
+test('isDesktopReady：资源管理器还没起来、刚起来还没有图标层，都要再等等', () => {
+    // 别的 Chromium 程序的隐藏 WorkerW 一直都在，不能算
+    const others = [{ hwnd: 0x30, cls: 'WorkerW', pid: OTHER_PID, visible: false }];
+    assert.equal(isDesktopReady({ api: fakeDesktop(others) }), false);
+    assert.equal(isDesktopReady({ api: fakeDesktop([{ hwnd: 0x10, cls: 'Progman' }, ...others]) }), false);
 });

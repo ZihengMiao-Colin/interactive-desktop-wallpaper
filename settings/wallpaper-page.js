@@ -256,8 +256,7 @@ function initWallpaperPage({ api, saver, setStatus, setNowUsing, preview, cropDi
     /** 改的是桌面上正在用的壁纸时马上更新（视频会从头放）。返回有没有更新 */
     async function refreshDesktop(filePath) {
         if (!current || !samePath(current.path, filePath)) return false;
-        await api.applyWallpaper(current);
-        return true;
+        return api.applyWallpaper(current);
     }
 
     /**
@@ -423,13 +422,11 @@ function initWallpaperPage({ api, saver, setStatus, setNowUsing, preview, cropDi
         const video = selectedVideo;
         if (video ? video.effect === 'depth' && !depthGenerated : !depthGenerated) return;
         try {
-            if (video) {
-                await api.applyWallpaper({ type: 'video', path: video.path, effect: video.effect, sound: video.sound });
-                setStatus('视频壁纸已应用', 'success');
-            } else {
-                await api.applyWallpaper({ type: 'image', path: selectedPath });
-                setStatus('壁纸已应用，移动鼠标看看效果', 'success');
-            }
+            const shown = await api.applyWallpaper(video
+                ? { type: 'video', path: video.path, effect: video.effect, sound: video.sound }
+                : { type: 'image', path: selectedPath });
+            if (!shown) setStatus('桌面上的壁纸刚才出了问题，正在恢复，恢复后就是你选的这个', 'error');
+            else setStatus(video ? '视频壁纸已应用' : '壁纸已应用，移动鼠标看看效果', 'success');
         } catch (err) {
             setStatus('应用壁纸失败：' + err.message, 'error');
         }

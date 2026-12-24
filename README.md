@@ -106,7 +106,7 @@ venv/Scripts/python.exe tools/make_icon.py
 - **深度遮挡**：元素像素和"该像素上实际显示的背景内容"的深度比较，鼠标移动时遮挡边缘跟着前景物体走。
 - **动图**：用 Chromium 自带的 WebCodecs `ImageDecoder` 解码，不依赖第三方库。
 - **界面**：黑白灰为主、青色强调的终端风格（直角面板、色条加细框、宋体页面标题配少量英文小字），样式全在 `ui/tokens.css` 的 CSS 变量里。字体自带，都是 SIL OFL 授权：思源宋体（Noto Serif SC）、Saira，来自 [Fontsource](https://fontsource.org/)。
-- **数据**：配置在 `%APPDATA%/interactive-desktop-wallpaper/config.json`；导入的素材复制到同目录的 `custom_elements/`，原文件挪走也不影响。「我的壁纸」、歌单和视频特效只记路径，另外记下每个文件的 NTFS 编号（`file_ids.json`），文件挪走后按编号找回。
+- **数据**：配置在 `%APPDATA%/interactive-desktop-wallpaper/config.json`，同目录的 `config.backup.json` 是自动存的备份；导入的素材复制到同目录的 `custom_elements/`，原文件挪走也不影响。「我的壁纸」、歌单和视频特效只记路径，另外记下每个文件的 NTFS 编号（`file_ids.json`），文件挪走后按编号找回。
 
 ## 许可
 

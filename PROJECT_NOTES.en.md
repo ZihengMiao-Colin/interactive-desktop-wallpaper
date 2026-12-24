@@ -2,7 +2,7 @@
 
 [简体中文](PROJECT_NOTES.md) | **English**
 
-> Last updated: 2026-11-22 (the placement window also has its rounded corners and border turned off; the fallback-mode wallpaper window was measured and never had rounded corners, see Phase 26); 2026-11-21 (the unlock animation no longer shows the desktop at its corners and edges: Windows 11 gave the window rounded corners and a 1-pixel border, which are now turned off when the window is created, see Phase 26); 2026-11-20 (Phases 21–25 packaged as v1.5.0; the installer is now `Kirie-Setup-1.5.0.exe`, see the end of Phase 25); 2026-11-20 (renamed: Windows shows "Kirie 壁纸", the exe is `Kirie.exe` and the installer `Kirie-Setup-<version>.exe`; the name in the UI, prompts and diagnostic report changed too, see Phase 25); 2026-11-20 (the app is named Kirie and the icon is now a K icon: three K's offset toward the bottom right on a dark tile, each size from 16 to 256 drawn separately, used for the installer, taskbar, tray and settings window title bar; the rename itself is not done yet, see Phase 24); 2026-11-20 (one cover per record player track: a song's embedded cover is used by default, or you pick an image, and it switches with the track; the record player page has a draggable progress bar, see Phase 23); 2026-11-20 (imported files keep working after being moved or renamed: the app remembers each file's NTFS file ID and finds it again when it is moved or renamed on the same drive; files it cannot find can be relinked with one click, and other missing files from the same folder come along, see 4.9 and Phase 22); 2026-11-20 (the adjustment panel on the right of the Elements page is now split into tabs: Position / Color / Playback / Chroma key, one group at a time; the left list no longer runs under the panel, see Phase 21); 2026-11-19 (Phases 18–20 packaged as v1.4.0; the installer now carries the model's Apache-2.0 license, see the end of Phase 20); 2026-11-18 (diagnostic report and feedback: one-click txt report from the settings page or tray, feedback on GitHub, a Chinese prompt when the main process throws, window and GPU process crashes now logged, see Phase 20); 2026-11-14 (UI redone with the updated `ark-style-ui`: square panels, neutral grays with a cyan accent, a color bar plus a thin frame, no more cut corners or frosted glass, see Phase 19); 2026-11-13 (deleted built-in assets with unclear licensing: only the 2 CC0 default wallpapers remain, and all built-in video effects and explosion elements are gone, see Phase 18; the license check is under "Public distribution notes" in §9); 2026-11-10 (wrap-up: added `LICENSE` and cleaned up the Python dependencies, see §9 Phase 5; before that, v1.3.1: the wallpaper no longer covers other programs when it can't attach to the desktop layer, see Phase 17; cropping on import, see Phase 16)
+> Last updated: 2026-12-24 (three kinds of problems fixed: a damaged config file no longer deletes imported assets; the wallpaper comes back by itself after Explorer restarts or the page or GPU process crashes; it really stops when idle or covered by a full-screen program, see 4.10 and Phase 27); 2026-11-22 (the placement window also has its rounded corners and border turned off; the fallback-mode wallpaper window was measured and never had rounded corners, see Phase 26); 2026-11-21 (the unlock animation no longer shows the desktop at its corners and edges: Windows 11 gave the window rounded corners and a 1-pixel border, which are now turned off when the window is created, see Phase 26); 2026-11-20 (Phases 21–25 packaged as v1.5.0; the installer is now `Kirie-Setup-1.5.0.exe`, see the end of Phase 25); 2026-11-20 (renamed: Windows shows "Kirie 壁纸", the exe is `Kirie.exe` and the installer `Kirie-Setup-<version>.exe`; the name in the UI, prompts and diagnostic report changed too, see Phase 25); 2026-11-20 (the app is named Kirie and the icon is now a K icon: three K's offset toward the bottom right on a dark tile, each size from 16 to 256 drawn separately, used for the installer, taskbar, tray and settings window title bar; the rename itself is not done yet, see Phase 24); 2026-11-20 (one cover per record player track: a song's embedded cover is used by default, or you pick an image, and it switches with the track; the record player page has a draggable progress bar, see Phase 23); 2026-11-20 (imported files keep working after being moved or renamed: the app remembers each file's NTFS file ID and finds it again when it is moved or renamed on the same drive; files it cannot find can be relinked with one click, and other missing files from the same folder come along, see 4.9 and Phase 22); 2026-11-20 (the adjustment panel on the right of the Elements page is now split into tabs: Position / Color / Playback / Chroma key, one group at a time; the left list no longer runs under the panel, see Phase 21); 2026-11-19 (Phases 18–20 packaged as v1.4.0; the installer now carries the model's Apache-2.0 license, see the end of Phase 20); 2026-11-18 (diagnostic report and feedback: one-click txt report from the settings page or tray, feedback on GitHub, a Chinese prompt when the main process throws, window and GPU process crashes now logged, see Phase 20); 2026-11-14 (UI redone with the updated `ark-style-ui`: square panels, neutral grays with a cyan accent, a color bar plus a thin frame, no more cut corners or frosted glass, see Phase 19); 2026-11-13 (deleted built-in assets with unclear licensing: only the 2 CC0 default wallpapers remain, and all built-in video effects and explosion elements are gone, see Phase 18; the license check is under "Public distribution notes" in §9); 2026-11-10 (wrap-up: added `LICENSE` and cleaned up the Python dependencies, see §9 Phase 5; before that, v1.3.1: the wallpaper no longer covers other programs when it can't attach to the desktop layer, see Phase 17; cropping on import, see Phase 16)
 > Purpose: the "map" for future development. Please update this file (and the Chinese version) after changing code.
 > The Chinese version, `PROJECT_NOTES.md`, is the primary one; if the two disagree, trust the Chinese version.
 
@@ -124,10 +124,11 @@ On top of that you can layer:
 │   │   ├── files.js         Importing the video, working out what to play, cleanup
 │   │   ├── ipc.js           unlock:* IPC
 │   │   └── preload.js       Preload for the full-screen window
-│   ├── wallpaper-native.js  WorkerW injection; the fallback mode when it fails (behind all programs, pushed back on a timer)
+│   ├── wallpaper-native.js  WorkerW injection; the fallback mode when it fails (behind all programs, pushed back on a timer); whether the desktop is up
+│   ├── wallpaper-recovery.js Brings a lost wallpaper back: recreates the window, reloads after a page or GPU process crash, gives up when it keeps happening (4.10)
 │   ├── win32.js             Calls user32.dll through koffi, shared by injection, full-screen detection and desktop clicks
 │   ├── fullscreen-detector.js Full-screen detection
-│   ├── desktop-click-watcher.js Desktop click detection (only on when there are "click to play" elements)
+│   ├── desktop-click-watcher.js Desktop click detection (only on when there are "click to play" elements, off while the wallpaper is stopped)
 │   ├── depth/
 │   │   ├── generator.js     Depth map entry point: find the model, start the inference child process, collect results
 │   │   ├── inference-process.js Inference child process (utilityProcess): resize → ONNX → post-process → PNG
@@ -149,7 +150,8 @@ On top of that you can layer:
 │   │   ├── file-id.js       read the NTFS file ID; look up the current path by ID with kernel32's OpenFileById
 │   │   └── paths.js         pure logic: collect user file paths from the config, replace paths in bulk, relink the rest of a folder, same kind of file
 │   ├── audio-cover.js       Per-track record player covers: reads covers embedded in mp3 / flac / m4a, finds same-name images, caches them in userData/vinyl_covers (Phase 23)
-│   ├── store.js             config.json / depth cache (re-keyed when a file moves) / custom_elements folder / My wallpapers thumbnails (wallpaper_thumbs) / uninstall list
+│   ├── store.js             config.json (safe writes + backup, see 4.5) / depth cache (re-keyed when a file moves) / custom_elements folder / My wallpapers thumbnails (wallpaper_thumbs) / uninstall list
+│   ├── unused-files.js      At startup, deletes asset files the config does not reference; skipped once both the config and its backup were damaged (4.5)
 │   ├── uninstaller.js       Uninstall from the settings page: find the uninstaller in the install folder and launch it with the delete-data choice
 │   ├── gallery.js           Default wallpaper gallery: read manifest, look up by path, migrate old paths (including deleted default wallpapers)
 │   ├── removed-assets.js    Deleted built-in video effects and explosion elements: clean up references in old configs at startup
@@ -178,7 +180,7 @@ On top of that you can layer:
 
 ### 4.1 Startup
 1. `app.whenReady` → `new AppStore()` → **migrate old sticker config** → register IPC → create wallpaper window → tray → full-screen detection → power listeners → open the settings window (not when started at login with `--autostart`).
-2. Wallpaper window `ready-to-show`: send `config:load`, start 30fps mouse polling, inject into WorkerW asynchronously; if that fails, use the fallback mode (see 4.8).
+2. Wallpaper window `ready-to-show`: send `config:load`, start 30fps mouse polling (not while the wallpaper is stopped), inject into WorkerW asynchronously; if that fails, use the fallback mode (see 4.8). If the window is lost later it is recreated, see 4.10.
 3. Renderer `start()`: read config → if there is a previous wallpaper, use it (images use their cached depth map, placeholder if not cached; videos see 4.2.1; a missing file falls back to `background.png` with a notice) → `Scene.load` / `Scene.loadVideo` → load custom elements → start the ticker.
 
 ### 4.2 Changing the wallpaper (settings window)
@@ -196,6 +198,9 @@ On top of that you can layer:
 - Custom elements: translated as a whole by `−parallaxUV / coverScale` at their own depth, matching the movement of background at the same depth exactly.
 - Occlusion: each element pixel is compared against the depth of the background content actually shown at that pixel (find the shown position with the same ray march, then sample depth); if the scene is closer it covers the element, with a `smoothstep` edge.
 - `rayMarchUV` exists in `renderer/shaders.js` (GLSL) and `shared/parallax-math.js` (JS, unit-tested); the algorithm and step parameters must match. The settings preview (`settings/depth-preview.js`) uses it too.
+- Nothing runs while stopped. When idle (mouse still, nothing animated) no frames are requested. When covered, locked or placing, everything stops except music and video wallpapers with sound: weather, elements, the video effect, the record player's animations; the main process also stops sending mouse positions and watching for desktop clicks. Two things to watch:
+  - The config can still change while stopped (the playlist moving on to the next track does it), so anything animated that is added later must not start moving then. `test/vinyl-pause.test.js` and `test/video-overlay.test.js` cover this.
+  - Pixi's own mouse events are turned off in `parallax-scene.js`; do not turn them back on: they keep looping at the screen's refresh rate even when the picture has stopped.
 
 ### 4.4 Custom elements
 - Click an asset in settings → `elements:startPlacement` → the main process opens a full-screen, always-on-top placement window (`index.html?mode=edit`, the same size as the wallpaper, covering the taskbar, with the Windows 11 rounded corners and border turned off, see Phase 26) and silently pauses the wallpaper.
@@ -204,6 +209,11 @@ On top of that you can layer:
 
 ### 4.5 Config sync
 Any change → main process writes `config.json` → `broadcastConfig()` pushes it to both the wallpaper window and the settings window.
+
+How the config is kept safe (2026-12-24):
+- Writing: `config.json.tmp` is written first, renamed over the old file once it is really on disk, and then copied to `config.backup.json`, so at least one complete copy exists whenever the power goes out. If the rename fails because antivirus or backup software is holding the file, it falls back to writing directly.
+- Reading: if `config.json` cannot be read (empty, cut off, all zeros, deleted), the backup is used. Only when both are gone are the defaults used, together with `keepUnusedFiles: true`: an empty asset list does not mean the user no longer wants those files, so `custom_elements/` and `unlock_animation/` are never cleaned at startup from then on.
+- On the very first run (neither config file nor either asset folder exists) the defaults are simply used; that does not count as damage.
 
 ### 4.6 Unlock animation
 - Lock (`lock-screen`): if the feature is on and the video file exists, the full-screen window is created with a black background, the video preloads and waits at its start, and the window sits under the lock screen. It has to happen now: the lock screen was measured to get out of the way 11 to 32 ms before `unlock-screen`, so a window created after the unlock always shows the desktop first.
@@ -245,6 +255,15 @@ Any change → main process writes `config.json` → `broadcastConfig()` pushes 
 - Extensions outside the lists (the playlist and video effect dialogs accept any file, e.g. `.opus`): the same extension counts as the same kind, and the relink dialog filters by that extension. Files at a drive root (music at the root of a USB stick) also relink the rest of the folder.
 - Windows does not allow renaming a large video while it plays (tested with 40MB: file in use); small videos and songs are read into memory, can be renamed, and keep playing.
 
+### 4.10 Bringing a lost wallpaper back (2026-12-24)
+- `src/wallpaper-recovery.js`, one instance created in `main.js`. It waits 1 second after something goes wrong: the GPU process and the page often crash together, and this way it recovers only once.
+- The wallpaper window is gone (when Explorer restarts, windows attached inside it go with it): look at the desktop every second and recreate the window once both Progman and the icon layer are there (`isDesktopReady`). The steps are the same as at startup, so it is again shown only after it is attached, and the fallback mode still applies.
+- The page or GPU process crashed: the main process calls `webContents.reload()`. After two GPU process crashes in a short time Chromium stops giving the page WebGL; the page reloading itself does not help, it has to come from the main process.
+- At most 3 automatic recoveries in 10 minutes, then it gives up: if the wallpaper itself is the cause, the desktop must not keep crashing. After that, pressing "应用壁纸" (Apply wallpaper) in the settings tries again.
+- Pressing "应用壁纸" before it has recovered still saves the choice; the settings page says it is recovering, and the newly chosen wallpaper is what appears.
+- A reloaded page gets no `ready-to-show`, so every `renderer:ready` is answered with `config:load`, followed by the pause and record-player-ducking state. If it crashed while covered by a full-screen program, it is still stopped after recovering.
+- `stop()` runs first when quitting, otherwise the wallpaper window being closed would be recreated.
+
 ---
 
 ## 5. IPC overview
@@ -258,10 +277,10 @@ Any change → main process writes `config.json` → `broadcastConfig()` pushes 
 | `depth:generate` / `depth:progress` | R→M / M→R | Generate depth map (with `{ imagePath, blurRadius, width, height, rgba }`) / progress |
 | `cache:*`, `depth:*CacheDir` | R→M | Depth map cache and folder (`cache:getDepthMap` returns the bundled depth map for default wallpapers) |
 | `config:save` / `config:get` / `config:load` | R→M / M→R | Config read/write + broadcast (wallpaper and settings windows) |
-| `wallpaper:apply` / `wallpaper:show` | R→M / M→R | Apply wallpaper: `{ type: 'image', path }` or `{ type: 'video', path, effect, sound }` (`apply` treats a string as an image). The old `image:new` became `wallpaper:show` |
+| `wallpaper:apply` / `wallpaper:show` | R→M / M→R | Apply wallpaper: `{ type: 'image', path }` or `{ type: 'video', path, effect, sound }` (`apply` treats a string as an image). `apply` returns whether the desktop changed; it is `false` while the wallpaper is recovering (see 4.10). The old `image:new` became `wallpaper:show` |
 | `myWallpapers:add` / `remove` / `update` / `setThumb` | R→M | My wallpapers: add (with thumbnail Data URL and duration) / remove (deletes the thumbnail, not the original file) / change a video's effect and sound / backfill a thumbnail; each broadcasts the config |
 | `myWallpapers:setCrop` | R→M | Change the crop and replace the thumbnail. `myWallpapers:add` also takes `crop` |
-| `mouse:move` | M→R | Global mouse coordinates |
+| `mouse:move` | M→R | Global mouse coordinates; not sent while the wallpaper is stopped |
 | `desktop:click` | M→R | The desktop was clicked (coords relative to the primary monitor): hitting the record player toggles play / pause, otherwise triggers "click to play" elements; not sent while the wallpaper is paused or placing |
 | `renderer:pause` / `renderer:resume` | M→R | Pause / resume; with `{ silent: true }` no toast is shown. Pause carries a `reason`: `covered` by a window / `system` lock or sleep / `placement` (decides whether a video wallpaper stops) |
 | `elements:getBuiltin` / `import` / `removeAsset` / `saveThumb` / `updateInstance` / `removeInstance` / `startPlacement` | R→M | Custom elements |
@@ -280,7 +299,7 @@ Any change → main process writes `config.json` → `broadcastConfig()` pushes 
 | `diagnostics:generateReport` / `openGitHubFeedback` / `openLogDir` | R→M | Feedback: generate a diagnostic report (`{ success, path, fileName }` or `{ success: false, error }`) / generate a report, then open the GitHub feedback page (opens even if the report failed) / open the log folder |
 | `files:locate` / `files:relink` | R→M | After an imported file moved: find one file by ID (and replace it in the config if found) / open a dialog for the user to pick where it is now, relinking the rest of the old folder (`{ to, count }`, `{ canceled: true }` or `{ error }`) |
 | `files:relocated` / `files:checked` | M→R | Some files changed path `[{ from, to }]` (arrives before the new config) / one round of file checks finished (the settings page re-checks which files are missing) |
-| `renderer:ready`, `app:*` | R→M | Ready notification, app control |
+| `renderer:ready`, `app:*` | R→M | Ready notification (the main process answers with the config and pause state), app control |
 
 ---
 
@@ -291,6 +310,7 @@ Any change → main process writes `config.json` → `broadcastConfig()` pushes 
   parallaxMultiplier: 10, smoothness: 0.08, focusDepth: 0.5, blurRadius: 5,   // parallax strength 5 ~ 30 (older configs above 30 read as 30)
   blurRadiusVersion: 2,   // marks the edge smoothing default change from 8 to 5: older configs without it read blurRadius 8 as 5
   autoLaunch, currentImage, depthCacheDir,   // hideDebugPanel was removed with the debug panel; older configs may still contain it, it is ignored
+  keepUnusedFiles: true,  // normally absent. Only set once both the config and its backup were damaged: asset files are not cleaned at startup (see 4.5)
   currentImageCrop: { path, x, y, w, h } | null,   // crop of the current image; stored separately because currentImage must stay a string; ignored when path does not match currentImage
   // currentImage only holds images (v1.1.0 reads the file it points to into base64; a video would hang it). The current video is separate:
   currentVideo: { path, effect: 'none'|'depth'|'pan', sound, imageAtTime } | null,
@@ -322,7 +342,7 @@ Any change → main process writes `config.json` → `broadcastConfig()` pushes 
   },
 }
 ```
-- Storage location: `%APPDATA%/interactive-desktop-wallpaper/` (`config.json`, `cache_index.json`, `depth_cache/`, `custom_elements/`, `unlock_animation/` (unlock animation video and thumbnail), `wallpaper_thumbs/` (My wallpapers thumbnails), `file_ids.json` (file IDs of imported files, see 4.9); when depth maps are moved to another folder there is also an uninstall list `uninstall_extra_files.txt`, see §9 Phase 9).
+- Storage location: `%APPDATA%/interactive-desktop-wallpaper/` (`config.json`, `config.backup.json` (its backup, see 4.5), `cache_index.json`, `depth_cache/`, `custom_elements/`, `unlock_animation/` (unlock animation video and thumbnail), `wallpaper_thumbs/` (My wallpapers thumbnails), `file_ids.json` (file IDs of imported files, see 4.9); when depth maps are moved to another folder there is also an uninstall list `uninstall_extra_files.txt`, see §9 Phase 9).
 - Default elements are not in the config; they come from `elements/manifest.json` with id `builtin:<id>`.
 
 ---
@@ -335,7 +355,8 @@ Any change → main process writes `config.json` → `broadcastConfig()` pushes 
 | WorkerW injection | ✅ | |
 | Depth map generation (ONNX) | ✅ | onnxruntime-node, works in both dev and installed builds |
 | Depth map cache / moving the folder | ✅ | |
-| Pause on full screen / lock | ✅ | Custom element videos and interval timers pause too |
+| Pause on full screen / lock | ✅ | Custom element videos and interval timers pause too; since 2026-12-24 the record player's animations stop as well (the music keeps playing) |
+| Bringing a lost wallpaper back | ✅ 2026-12-24 | Returns by itself after Explorer restarts or the page or GPU process crashes, see 4.10 |
 | Tray, launch at startup | ✅ | Tray "Change wallpaper": applies directly if cached, otherwise generates in the settings window and then applies |
 | Vinyl player / video effects / weather particles | ✅ | Weather rewritten on 2026-10-26 (pre-rendered textures, depth of field, realistic shapes and falling motion); since 2026-11-20 the record player has one cover per track and a draggable progress bar on the settings page (Phase 23) |
 | **Custom element system** | ✅ | Image / GIF / animated webp / apng / mp4 / webm (the two bundled explosions were deleted on 2026-11-13); placement mode (resize, stretch, rotate, flip, free warp); depth occlusion; interval playback; click playback; green-screen keying; recolor |
@@ -364,7 +385,7 @@ Any change → main process writes `config.json` → `broadcastConfig()` pushes 
 ### 🟠 P1
 5. ~~preload's `getUserDataPath` always threw~~ ✅ Removed
 6. ~~Old textures not freed on wallpaper change~~ ✅ `Scene.load` calls `destroy(true)` on old textures
-7. ~~Always rendering at full frame rate~~ ✅ Idle frame stop: the ticker stops when the mouse is still, parallax has settled, and there are no weather particles or playing videos / animated images (measured 0 frames in 3 idle seconds); with animation the frame rate is capped at 60 (this machine's display is ~240Hz; snow measured 481 → 118 frames in 2 seconds)
+7. ~~Always rendering at full frame rate~~ ✅ Idle frame stop: the ticker stops when the mouse is still, parallax has settled, and there are no weather particles or playing videos / animated images (measured 0 frames in 3 idle seconds); with animation the frame rate is capped at 60 (this machine's display is ~240Hz; snow measured 481 → 118 frames in 2 seconds). On 2026-12-24 it turned out that Pixi's mouse events kept looping at 240Hz after the picture had stopped; it only really stops now that they are off (Phase 27)
 8. ~~Every slider input wrote to disk and broadcast~~ ✅ Settings page and debug panel save throttled (first change sent immediately, then at most once per 100ms; 30 drags measured → 5 broadcasts); the wallpaper only re-applies changed config sections
 9. ~~The fallback mode when injection fails, `moveTop()`, raises the full-screen window above every program~~ ✅ 2026-11-05 The wallpaper now goes behind all programs and stays there, and the settings window shows a notice (see 4.8 and Phase 17)
 10. ~~Single-instance lock taken after `whenReady`~~ ✅ If the lock is not obtained, the startup flow is not registered
@@ -416,6 +437,7 @@ Any change → main process writes `config.json` → `broadcastConfig()` pushes 
     - The first report in each run takes about 5 s (collecting full GPU info), up to 15 s on slow computers.
     - Page errors only have the file name and line, no stack (the `console-message` event does not carry one).
     - Useless when the app cannot start at all (before any JS runs); the user then has to send `%APPDATA%\interactive-desktop-wallpaper\logs\main.log` by hand.
+36. Bringing the wallpaper back (4.10) was not tested by really restarting Explorer (that closes open folder windows). It was simulated by attaching the wallpaper to a small test window and then killing that window. For the wallpaper window it is the same event, but how soon the desktop accepts it after a real restart was not measured. Only tried on Windows 11.
 
 ---
 
@@ -878,6 +900,31 @@ Phases 21–25 packaged as **v1.5.0** (2026-11-20). Since v1.4.0 there are new f
   - Fallback-mode wallpaper window: never had rounded corners, no change needed. A window with the same options as `createWallpaperWindow` at the fallback size (temporarily on top for the screenshot): style `0x14000000` (`thickFrame: false`, no `WS_CAPTION`), the same as the real fallback window recorded in Phase 17; 0 differing pixels on the top edge, 1 each on the left and right edges and the whole bottom row, which is exactly the bottom pixel row left uncovered on purpose.
   - `npm test` 538 all pass (2 more new: the placement window removes the corners after filling the screen, and still returns the window when that fails). After switching to the shared function the unlock preview was retested: still 0 on all four edges.
   - Not tested: actually running in fallback mode (the dev build attaches to the desktop layer; a window with the same options was used).
+
+### ✅ Phase 27 — A damaged config no longer deletes assets, the wallpaper recovers by itself, and idle really means idle (2026-12-24)
+The whole app was checked first; the user picked these three kinds of problems to fix and left the rest alone.
+- A damaged config deleted assets: when `config.json` was empty, cut off or all zeros (what a power cut in the middle of a write leaves), the app silently switched to the defaults, the startup cleanup saw "nothing references these files" and deleted every imported element and unlock animation, and the damaged config was overwritten with no backup. Now writes are safe, a backup is kept, and nothing is cleaned when both are damaged (see 4.5). The two cleanups moved from `main.js` to `src/unused-files.js` so they can be tested.
+- A lost wallpaper did not come back: after Explorer restarted the wallpaper window was gone until the app was reopened; a page crash was only logged; after two GPU process crashes it stayed blank. Now it recovers by itself (see 4.10). The settings page used to say "壁纸已应用" (Wallpaper applied) whether or not it had worked; it now follows the return value of `wallpaper:apply`.
+- It did not stop when idle or covered:
+  - Pixi's mouse event system kept looping at the screen's refresh rate. The project does not use it; `setTargetElement(null)` turns it off.
+  - The record player kept moving while covered or locked. New `setPaused`: the record uses the animation's `pause()`, the sound bars and tonearm stop through a `paused` class, and the music keeps playing.
+  - The main process sent the mouse position about 22 times and checked the left button about 60 times per second even while the wallpaper was stopped. Both are now off then.
+  - Chroma key video effect: turning it on while stopped left its draw loop spinning. It now starts only on resume.
+- Usage (2560×1600, 240Hz; percent of one CPU core from `QueryProcessCycleTime`; switched back and forth in the same running app, measured twice each):
+
+    | Situation | Process | Before | After |
+    |---|---|---|---|
+    | Idle: image wallpaper, mouse still | Wallpaper page | 3.4%, 9.6% | 0.01% |
+    | | GPU process | 2.5%, 5.1% | 0.1% |
+    | Playing music, covered by a full-screen program | Wallpaper page | 21%, 33% | 1.4%, 1.8% |
+    | | GPU process | 31%, 32% | 0.1%, 0.2% |
+
+- Verified: `npm test` 574 all pass (36 new; new files `unused-files`, `wallpaper-recovery`, `vinyl-pause`, `video-overlay`). Dev build tested for real (separate data folder):
+  - Config turned into empty bytes with a good backup: settings and assets all there. Cut off, with the backup damaged too: starts with the defaults and none of the four asset files was deleted.
+  - Page crash, one and two GPU process crashes, desktop layer gone (with the settings window open and closed): all recovered, with the same wallpaper, parallax settings and record player as before. Recreating took 1.6 seconds; checking every window each 5 ms showed nothing covering other programs. It is not recreated when quitting.
+  - While covered: the next track starting by itself, turning on weather and the chroma key effect, adding an animated image and changing the wallpaper started nothing; everything resumed once uncovered. Lock and unlock, clicking the record player on the desktop and dragging in the placement window all work.
+  - With snow, chroma key, an animated image and the record player all on, old and new code both run at about 240 frames per second, so nothing got slower.
+- The lock, the full-screen program, the lost desktop layer and the desktop clicks above were simulated (events emitted, `getWin32()` results replaced); the screen was not really locked and no full-screen program was opened. Not tested: a real Explorer restart (see §8 item 36), a real power cut, the packaged build.
 
 ### ✅ Phase 5 — Wrap-up (2026-11-10)
 - [x] Deleted `生成深度图.bat` (the "generate depth map" batch file): the app generates depth maps itself, and the bat still offered base / large models that have long been gone.

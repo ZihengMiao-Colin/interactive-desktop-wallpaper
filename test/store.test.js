@@ -387,3 +387,71 @@ test('moveDepthCache 深度图在别的文件夹时，卸载清单换成新文�
     store.moveDepthCache(image, moved);
     assert.deepEqual(readUninstallList(dir), [path.join(externalDir, store._hashPath(moved) + '.png')]);
 });
+
+// ==================== config.json 写坏、丢失 ====================
+
+/** 存过一次设置的数据目录 */
+function savedStore() {
+    const { store, dir } = storeWithConfig();
+    store.saveConfig({ smoothness: 0.2, vinyl: { volume: 0.3 } });
+    return { store, dir, configPath: path.join(dir, 'config.json') };
+}
+
+for (const [how, damage] of [
+    ['只剩半截', (text) => text.slice(0, text.length / 2)],
+    ['是空文件', () => ''],
+    ['全是 0（断电后常见）', (text) => '\0'.repeat(text.length)],
+    ['内容不是对象', () => 'null'],
+]) {
+    test(`config.json ${how}：用备份恢复设置，config.json 也修好`, (t) => {
+        t.mock.method(console, 'error', () => {});
+        const { dir, configPath } = savedStore();
+        fs.writeFileSync(configPath, damage(fs.readFileSync(configPath, 'utf8')));
+
+        const config = new AppStore({ userDataPath: dir }).getConfig();
+        assert.equal(config.smoothness, 0.2);
+        assert.equal(config.vinyl.volume, 0.3);
+        assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).smoothness, 0.2);
+    });
+}
+
+test('config.json 被删掉：用备份恢复设置', (t) => {
+    t.mock.method(console, 'error', () => {});
+    const { dir, configPath } = savedStore();
+    fs.unlinkSync(configPath);
+    assert.equal(new AppStore({ userDataPath: dir }).getConfig().smoothness, 0.2);
+});
+
+test('备份跟着每次保存更新：恢复出来的是最后一次保存的设置', (t) => {
+    t.mock.method(console, 'error', () => {});
+    const { store, dir, configPath } = savedStore();
+    store.saveConfig({ smoothness: 0.4 });
+    store.saveConfig({ focusDepth: 0.9 });
+    fs.writeFileSync(configPath, '');
+    const config = new AppStore({ userDataPath: dir }).getConfig();
+    assert.equal(config.smoothness, 0.4);
+    assert.equal(config.focusDepth, 0.9);
+});
+
+test('保存时只写进去一半就出错（磁盘满）：原来的 config.json 还在', (t) => {
+    t.mock.method(console, 'error', () => {});
+    const { store, configPath } = savedStore();
+    const write = fs.writeFileSync;
+    t.mock.method(fs, 'writeFileSync', (target, data) => {
+        write(target, String(data).slice(0, 20));
+        throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+    });
+    store.saveConfig({ smoothness: 0.4 });
+    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).smoothness, 0.2);
+});
+
+test('config.json 正被杀毒、备份软件占着（改不了名）：设置照样存进去', (t) => {
+    const { store, dir, configPath } = savedStore();
+    // 实测：别的程序打开文件时没有允许删除，rename 就报 EPERM，直接写可以
+    t.mock.method(fs, 'renameSync', () => {
+        throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
+    });
+    store.saveConfig({ smoothness: 0.4 });
+    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).smoothness, 0.4);
+    assert.deepEqual(fs.readdirSync(dir).filter((name) => name.endsWith('.tmp')), []);
+});

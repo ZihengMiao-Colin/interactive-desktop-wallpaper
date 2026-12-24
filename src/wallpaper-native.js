@@ -180,6 +180,17 @@ function findWallpaperWorker(api, progman) {
     return null;
 }
 
+/**
+ * 桌面起来了没有：Progman 和图标层都在才算。
+ * 资源管理器重启时 Progman 先出现，图标层晚一点，太早去挂会挂不上。
+ */
+function isDesktopReady({ api } = {}) {
+    const win32 = api || getWin32();
+    const progman = win32.findWindow(0, 0, 'Progman');
+    if (!progman) return false;
+    return [progman, ...listWorkers(win32, 0)].some((hwnd) => hasDefView(win32, hwnd));
+}
+
 // ==================== 诊断日志 ====================
 
 function describeWindow(api, hwnd) {
@@ -415,4 +426,5 @@ module.exports = {
     findWallpaperWorker,
     toHwndNumber,
     describeWallpaperWindow,
+    isDesktopReady,
 };

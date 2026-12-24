@@ -68,7 +68,8 @@ log.errorHandler.startCatching({
 });
 
 // ---- 自定义模块 ----
-const { injectToWallpaperLayer, showBehindOtherWindows, describeWallpaperWindow, toHwndNumber } = require('./src/wallpaper-native');
+const { injectToWallpaperLayer, showBehindOtherWindows, describeWallpaperWindow, toHwndNumber, isDesktopReady } = require('./src/wallpaper-native');
+const { WallpaperRecovery } = require('./src/wallpaper-recovery');
 const { createDiagnostics } = require('./src/diagnostics');
 const { collectDiagnostics, windowsName } = require('./src/diagnostics/collect');
 const { createTray, updateTrayMenu } = require('./src/tray-manager');
@@ -85,10 +86,10 @@ const {
 } = require('./shared/vinyl-player');
 const { CoverResolver } = require('./src/audio-cover');
 const { migrateLegacySticker } = require('./src/elements/migrate');
-const { cleanupOrphanFiles } = require('./src/elements/library');
+const { cleanupUnusedFiles } = require('./src/unused-files');
 const { UnlockAnimationController } = require('./src/unlock-animation/controller');
 const { createPlayerWindow, refitPlayerWindow } = require('./src/unlock-animation/player-window');
-const { cleanupUnlockFiles, resolvePlayback } = require('./src/unlock-animation/files');
+const { resolvePlayback } = require('./src/unlock-animation/files');
 const { registerUnlockIpc } = require('./src/unlock-animation/ipc');
 const { getWin32 } = require('./src/win32');
 const { loadGallery, findGalleryEntry, migrateLegacyImagePath } = require('./src/gallery');
@@ -127,9 +128,8 @@ let onDesktopLayer = false;
 /** 注入有结果了没有（诊断报告里区分"没挂上"和"还在挂"） */
 let injectionDone = false;
 
-/** 同一个结果，注入结束才完成：设置窗口打开时注入可能还没结束 */
-let reportDesktopLayer;
-const desktopLayerResult = new Promise((resolve) => { reportDesktopLayer = resolve; });
+/** 同一个结果，注入结束才完成：设置窗口打开时注入可能还没结束。每次建壁纸窗口都换新的 */
+let desktopLayerResult = null;
 
 /** 系统托盘引用 */
 let tray = null;
@@ -206,7 +206,14 @@ function createWallpaperWindow() {
     // 壁纸要铺满整个屏幕（含任务栏所在的区域），所以取 bounds 而不是 workAreaSize
     const { width, height } = screen.getPrimaryDisplay().bounds;
 
-    wallpaperWindow = new BrowserWindow({
+    // 窗口没了会重建（见 wallpaperRecovery），挂到桌面层的结果每次重新算
+    onDesktopLayer = false;
+    injectionDone = false;
+    let reportDesktopLayer;
+    desktopLayerResult = new Promise((resolve) => { reportDesktopLayer = resolve; });
+
+    // 下面的回调里都用 win：等到它们执行时，wallpaperWindow 可能已经是重建的另一个窗口了
+    const win = new BrowserWindow({
         width: width,
         height: height,
         x: 0,
@@ -235,32 +242,34 @@ function createWallpaperWindow() {
         },
     });
 
+    wallpaperWindow = win;
+
     // 加载壁纸页面
-    wallpaperWindow.loadFile('index.html');
+    win.loadFile('index.html');
 
     // 隐藏右键菜单（壁纸不需要）
-    wallpaperWindow.hookWindowMessage(0x0112, () => {
-        wallpaperWindow.setEnabled(false);
-        wallpaperWindow.setEnabled(true);
+    win.hookWindowMessage(0x0112, () => {
+        win.setEnabled(false);
+        win.setEnabled(true);
     });
 
     // 窗口准备好后注入 WorkerW 层
-    wallpaperWindow.once('ready-to-show', () => {
+    win.once('ready-to-show', () => {
         // 读取缓存的配置发送给渲染进程
         const cachedConfig = store.getConfig();
-        wallpaperWindow.webContents.send('config:load', cachedConfig);
+        win.webContents.send('config:load', cachedConfig);
 
         // 启动全局鼠标位置轮询（WorkerW 层收不到 mousemove 事件）
-        startMousePolling(wallpaperWindow);
+        startMousePolling(win);
 
         // 注入到桌面 WorkerW 层（壁纸核心步骤）——异步执行，不阻塞主进程。
         //
         // 注入完成前不显示窗口：这段时间它还是个普通顶层窗口，
         // 显示出来会盖住用户所有程序（表现："启动后壁纸把整个屏幕都盖住了"）。
         // 等注入有结果再决定怎么显示。
-        const hwnd = wallpaperWindow.getNativeWindowHandle();
+        const hwnd = win.getNativeWindowHandle();
         injectToWallpaperLayer(hwnd).then((injected) => {
-            if (!wallpaperWindow || wallpaperWindow.isDestroyed()) return;
+            if (win.isDestroyed()) return;
 
             onDesktopLayer = injected;
             injectionDone = true;
@@ -269,35 +278,44 @@ function createWallpaperWindow() {
             if (injected) {
                 console.log('[Main] WorkerW injected, window mounted as desktop wallpaper layer');
 
-                wallpaperWindow.show();
+                win.show();
 
                 // 挂载后立刻催一次重绘，并在 1.5s / 4s 后各补一次，
                 // 防止首次合成没跟上导致壁纸"消失"
-                nudgeWallpaperRepaint(wallpaperWindow, width, height);
-                setTimeout(() => nudgeWallpaperRepaint(wallpaperWindow, width, height), 1500);
-                setTimeout(() => nudgeWallpaperRepaint(wallpaperWindow, width, height), 4000);
+                nudgeWallpaperRepaint(win, width, height);
+                setTimeout(() => nudgeWallpaperRepaint(win, width, height), 1500);
+                setTimeout(() => nudgeWallpaperRepaint(win, width, height), 4000);
                 return;
             }
 
             console.warn('[Main] WorkerW injection failed, using fallback mode');
-            showBehindOtherWindows(wallpaperWindow, screen.getPrimaryDisplay().bounds);
+            showBehindOtherWindows(win, screen.getPrimaryDisplay().bounds);
         });
 
         // 开发模式下打开 DevTools
         if (isDev) {
-            wallpaperWindow.webContents.openDevTools({ mode: 'detach' });
+            win.webContents.openDevTools({ mode: 'detach' });
         }
     });
 
-    // 窗口关闭事件
-    wallpaperWindow.on('closed', () => {
+    // 窗口关闭事件。退出软件时 wallpaperRecovery 已经停了，其他时候窗口没了都要重建
+    win.on('closed', () => {
         stopMousePolling();
         wallpaperWindow = null;
+        wallpaperRecovery.windowClosed();
     });
-    watchWindowHealth(wallpaperWindow, '壁纸窗口', log);
+    watchWindowHealth(win, '壁纸窗口', log);
 
-    return wallpaperWindow;
+    return win;
 }
+
+/** 资源管理器重启、页面或显卡进程崩溃后，自动把壁纸弄回来 */
+const wallpaperRecovery = new WallpaperRecovery({
+    getWindow: () => (wallpaperWindow && !wallpaperWindow.isDestroyed() ? wallpaperWindow : null),
+    createWindow: createWallpaperWindow,
+    isDesktopReady,
+    logger: log,
+});
 
 // ==================== 全局鼠标位置轮询 ====================
 
@@ -324,8 +342,8 @@ let lastMouseY = null;
 function startMousePolling(win) {
     const POLL_INTERVAL = 1000 / 30; // 30fps，足够流畅且不过度消耗 CPU
 
-    lastMouseX = null;
-    lastMouseY = null;
+    // 可能已经在跑（壁纸页重新加载、暂停后恢复都会走到这里），先停掉旧的
+    stopMousePolling();
 
     mousePollTimer = setInterval(() => {
         if (win && !win.isDestroyed()) {
@@ -456,12 +474,13 @@ function broadcastConfig() {
 
 // ==================== 桌面点击 ====================
 
-/** 按配置开关桌面点击检测：有显示中的"点击播放"元素，或者唱片机里有音乐（点它播放 / 暂停）才开 */
+/** 按配置开关桌面点击检测：有显示中的"点击播放"元素，或者唱片机里有音乐（点它播放 / 暂停）才开；壁纸停着时不开 */
 function syncDesktopClickWatcher(config) {
     if (!desktopClickWatcher) {
         desktopClickWatcher = new DesktopClickWatcher({ onClick: forwardDesktopClick });
     }
-    desktopClickWatcher.setEnabled(hasClickTriggers(config.customElements) || isVinylClickable(config.vinyl));
+    desktopClickWatcher.setEnabled(!isWallpaperPaused()
+        && (hasClickTriggers(config.customElements) || isVinylClickable(config.vinyl)));
 }
 
 /** 桌面被单击：把鼠标位置（相对主显示器）发给壁纸窗口；壁纸暂停或正在摆放元素时忽略 */
@@ -631,18 +650,19 @@ function isTrackedUserFile(filePath) {
  * 裁剪从「我的壁纸」里取，调用的地方不用管，托盘换壁纸也用得上之前裁好的范围。
  * @param {{type: 'image', path: string} | {type: 'video', path: string, effect: string, sound: boolean} | string} descriptor
  *   传字符串时当成图片
- * @returns {boolean}
+ * @returns {boolean} 桌面上换了没有。壁纸窗口没了、页面崩溃了时返回 false：已经存好，恢复以后显示的就是这张
  */
 function applyWallpaper(descriptor) {
-    if (!wallpaperWindow || wallpaperWindow.isDestroyed()) return false;
     const requested = typeof descriptor === 'string' ? { type: 'image', path: descriptor } : descriptor;
     const target = myWallpapers.withCrop(requested, store.getConfig());
     store.saveConfig(myWallpapers.applyPartial(store.getConfig(), target, Date.now()));
-    wallpaperWindow.webContents.send('wallpaper:show', target);
+    const alive = !wallpaperRecovery.broken && !!wallpaperWindow && !wallpaperWindow.isDestroyed();
+    if (alive) wallpaperWindow.webContents.send('wallpaper:show', target);
+    else wallpaperRecovery.retry();
     // 设置窗口的图库、我的壁纸要知道"当前"换成了哪个
     broadcastConfig();
     console.log('[Main] Apply wallpaper:', target);
-    return true;
+    return alive;
 }
 
 /**
@@ -894,15 +914,19 @@ function registerIpcHandlers() {
     });
 
     // ---- 渲染状态通知 ----
-    ipcMain.on('renderer:ready', () => {
+    ipcMain.on('renderer:ready', (event) => {
         console.log('[Main] Renderer process ready');
         // 通知全屏检测器渲染已准备好
         if (fullscreenDetector) {
             fullscreenDetector.setRendererReady(true);
         }
-        // 新加载的壁纸页是运行状态：当前该暂停的话重新发一次
+        // 崩溃后重新加载的页面只读了一部分配置（那时没有 ready-to-show 来发），补发一次
+        event.sender.send('config:load', store.getConfig());
+        // 新加载的壁纸页是运行状态：当前该暂停、唱片机该让路的话重新发一次
         lastWallpaperSignal = null;
-        syncWallpaperSignal();
+        vinylDucked = false;
+        syncUnlockHold();
+        syncMouseTracking();
     });
 
     ipcMain.on('renderer:depthGenerated', (_event, { imagePath, depthDataUrl }) => {
@@ -1087,6 +1111,19 @@ function syncWallpaperSignal() {
     } else {
         wallpaperWindow.webContents.send('renderer:resume', { silent: next.silent });
     }
+    syncMouseTracking();
+}
+
+/** 壁纸窗口现在是不是停着 */
+function isWallpaperPaused() {
+    return !!lastWallpaperSignal && lastWallpaperSignal.type === 'pause';
+}
+
+/** 壁纸停着时用不到鼠标：不发鼠标位置，也不检测桌面点击；恢复时重新开始 */
+function syncMouseTracking() {
+    if (isWallpaperPaused()) stopMousePolling();
+    else startMousePolling(wallpaperWindow);
+    syncDesktopClickWatcher(store.getConfig());
 }
 
 // ==================== 解锁动画 ====================
@@ -1185,6 +1222,9 @@ function setupPowerMonitor() {
 
 function cleanupAndQuit() {
     console.log('[Main] Cleaning up...');
+
+    // 下面会关掉壁纸窗口，不要又把它建回来
+    wallpaperRecovery.stop();
 
     // 停止全屏检测和桌面点击检测
     if (fullscreenDetector) {
@@ -1315,6 +1355,7 @@ function windowName(webContents) {
 
 // 窗口进程、GPU 进程等崩溃写进日志（以前没记，别人电脑上显卡驱动出问题时日志里什么都看不到）
 watchProcessCrashes({ app, logger: log, nameOf: windowName });
+wallpaperRecovery.watch(app);
 
 // ==================== 应用生命周期 ====================
 
@@ -1404,10 +1445,8 @@ async function startApp() {
     fileTracking.start();
 
     // 清理上次没删掉的素材副本（移除素材时视频可能正被占用）
-    const orphans = cleanupOrphanFiles(store.getElementsDir(), store.getConfig().customElements.library);
-    if (orphans.length) console.log('[Main] 已清理无用的素材文件:', orphans);
-    const unlockOrphans = cleanupUnlockFiles(store.getUnlockAnimationDir(), store.getConfig().unlockAnimation);
-    if (unlockOrphans.length) console.log('[Main] 已清理无用的解锁动画文件:', unlockOrphans);
+    const removedFiles = cleanupUnusedFiles(store);
+    if (removedFiles.length) console.log('[Main] 已清理无用的素材文件:', removedFiles);
     // 已经不在歌单里的歌的封面缓存（不等它，后台删）
     coverResolver.prune(store.getConfig().vinyl.playlist).then((count) => {
         if (count) console.log(`[Main] 已清理 ${count} 张不用的唱片封面缓存`);

@@ -67,10 +67,12 @@ class AppStore {
     constructor({ userDataPath } = {}) {
         this._userDataPath = userDataPath || app.getPath('userData');
         this._configPath = path.join(this._userDataPath, 'config.json');
+        // 不用 .bak 后缀：清理垃圾的软件会删这种文件
+        this._configBackupPath = path.join(this._userDataPath, 'config.backup.json');
         this._cacheIndexPath = path.join(this._userDataPath, 'cache_index.json');
 
         // 加载配置
-        this._config = this._loadJSON(this._configPath, this._defaultConfig());
+        this._config = this._loadJSON(this._configPath) || this._recoverConfig();
 
         // 深度图存放目录：优先使用用户自定义目录，默认保存在 userData/depth_cache
         this._defaultCacheDir = path.join(this._userDataPath, 'depth_cache');
@@ -90,7 +92,7 @@ class AppStore {
         }
 
         // 加载缓存索引
-        this._cacheIndex = this._loadJSON(this._cacheIndexPath, {});
+        this._cacheIndex = this._loadJSON(this._cacheIndexPath) || {};
         // 旧版本没有卸载清单，打开时补上
         this._writeUninstallList();
 
@@ -216,7 +218,7 @@ class AppStore {
             next.customElements = normalizeCustomElements({ ...current.customElements, ...partial.customElements });
         }
         this._config = next;
-        this._saveJSON(this._configPath, this._config);
+        this._saveConfigFile();
     }
 
     /**
@@ -225,7 +227,7 @@ class AppStore {
      */
     deleteConfigKeys(keys) {
         for (const key of keys) delete this._config[key];
-        this._saveJSON(this._configPath, this._config);
+        this._saveConfigFile();
     }
 
     /** 用户导入的自定义元素素材存放目录：userData/custom_elements（不存在就创建） */
@@ -473,23 +475,75 @@ class AppStore {
         };
     }
 
-    _loadJSON(filePath, defaultValue) {
-        try {
-            if (fs.existsSync(filePath)) {
-                const raw = fs.readFileSync(filePath, 'utf-8');
-                return JSON.parse(raw);
-            }
-        } catch (err) {
-            console.error(`[Store] Read JSON failed (${filePath}):`, err.message);
-        }
-        return defaultValue;
+    /**
+     * config.json 读不出来时用什么：有备份就用备份，没有就用默认值。
+     * 不是第一次运行却两份都没了：素材列表空了，但导入过的文件用户可能还要，
+     * 记下 keepUnusedFiles，以后启动时都不清理（src/unused-files.js）。
+     */
+    _recoverConfig() {
+        const usedBefore = ['config.json', 'config.backup.json', 'custom_elements', 'unlock_animation']
+            .some((name) => fs.existsSync(path.join(this._userDataPath, name)));
+        if (!usedBefore) return this._defaultConfig();
+
+        const backup = this._loadJSON(this._configBackupPath);
+        console.error(backup
+            ? '[Store] config.json 坏了或不见了，已用备份恢复'
+            : '[Store] config.json 和备份都坏了或不见了，恢复成默认设置，导入过的素材文件都留着');
+        this._config = backup || { ...this._defaultConfig(), keepUnusedFiles: true };
+        this._saveConfigFile();
+        return this._config;
     }
 
-    _saveJSON(filePath, data) {
+    /** 保存配置：config.json 确实存进磁盘了再抄一份备份，什么时候出事都至少有一份是完整的 */
+    _saveConfigFile() {
+        if (!this._saveJSON(this._configPath, this._config)) return;
         try {
-            fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+            fs.copyFileSync(this._configPath, this._configBackupPath);
+        } catch (err) {
+            console.error('[Store] Backup config failed:', err.message);
+        }
+    }
+
+    /** 读 JSON 文件；没有、读不出来、内容不是对象时返回 null */
+    _loadJSON(filePath) {
+        if (!fs.existsSync(filePath)) return null;
+        try {
+            const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+            if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+            throw new Error('not a JSON object');
+        } catch (err) {
+            console.error(`[Store] Read JSON failed (${filePath}):`, err.message);
+            return null;
+        }
+    }
+
+    /**
+     * 写 JSON 文件：先写到临时文件、确实存进磁盘，再改名换上去。
+     * 直接盖着写的话，写到一半断电、磁盘满，原来的内容就没了。
+     * @returns {boolean} 存好了没有
+     */
+    _saveJSON(filePath, data) {
+        const text = JSON.stringify(data, null, 2);
+        const tmpPath = filePath + '.tmp';
+        try {
+            const fd = fs.openSync(tmpPath, 'w');
+            try {
+                fs.writeFileSync(fd, text);
+                fs.fsyncSync(fd);
+            } finally {
+                fs.closeSync(fd);
+            }
+            try {
+                fs.renameSync(tmpPath, filePath);
+            } catch (_) {
+                // 杀毒、备份软件正占着原来的文件时改不了名，但还能直接写
+                fs.writeFileSync(filePath, text);
+                fs.unlinkSync(tmpPath);
+            }
+            return true;
         } catch (err) {
             console.error(`[Store] Write JSON failed (${filePath}):`, err.message);
+            return false;
         }
     }
 
