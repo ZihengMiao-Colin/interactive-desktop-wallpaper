@@ -147,7 +147,7 @@
   <div>
     <p class="kicker en">KIRIE WALLPAPER · INSTALLATION NOTES</p>
     <h1 class="serif">Kirie 壁纸 安装注意事项</h1>
-    <p class="meta">Windows 安全提示与安全软件设置 · 适用于 v1.5.0 · 2026 年 11 月</p>
+    <p class="meta">Windows 安全提示与安全软件设置 · 适用于 v1.5.1 · 2026 年 12 月</p>
   </div>
 </header>
 
@@ -172,7 +172,7 @@
 </ul>
 
 <h3>只从官方地址下载</h3>
-<p>下面三个地址放的是同一个安装包 <code>Kirie-Setup-1.5.0.exe</code>，任选一个：</p>
+<p>下面三个地址任选一个，最新的是 <code>Kirie-Setup-1.5.1.exe</code>（网盘可能比 GitHub 晚更新）：</p>
 <table class="dl">
   <tr><th style="width:26%">地址</th><th>链接</th></tr>
   <tr><td><b>GitHub 发布页</b><br><span class="sub">在 Assets 里下载。国内网络可能打不开或很慢</span></td><td><a class="url" href="https://github.com/ZihengMiao-Colin/interactive-desktop-wallpaper/releases">https://github.com/ZihengMiao-Colin/interactive-desktop-wallpaper/releases</a></td></tr>
@@ -190,10 +190,9 @@
 
 <h3>（可选）核对安装包没被改过</h3>
 <p>在安装包所在的文件夹里按住 Shift 点右键 → <span class="ui">在终端中打开</span>（或"在此处打开 PowerShell 窗口"），输入：</p>
-<div class="cmd">Get-FileHash .\Kirie-Setup-1.5.0.exe -Algorithm SHA256</div>
-<p>显示的 Hash 应该是：</p>
-<div class="cmd">2D6375845DA73A3D76F4FDB0F8235362B1DBD070844E6EF545A6938C8EE10E85</div>
-<p class="sub">只适用于 v1.5.0。以后的版本请以发布页上写的为准。</p>
+<div class="cmd">Get-FileHash .\Kirie-Setup-1.5.1.exe -Algorithm SHA256</div>
+<p>文件名换成你下载的那个。显示的 Hash 应该和对应版本的这一行一样（以后的版本以发布页上写的为准）：</p>
+<div class="cmd">v1.5.1&nbsp; 90443DD9299560D78316D6795A41885464714B0FD6B8ED2344A09CE3F474D65E<br>v1.5.0&nbsp; 2D6375845DA73A3D76F4FDB0F8235362B1DBD070844E6EF545A6938C8EE10E85</div>
 
 <!-- ==================== 2 ==================== -->
 <h2 class="serif"><span class="num en">02</span>Windows 的安全提示</h2>
@@ -208,11 +207,11 @@
 </div>
 <ol class="steps">
   <li>点提示框文字下面的 <span class="ui">更多信息</span>。</li>
-  <li>这时会显示"应用：Kirie-Setup-1.5.0.exe"和"发布者：未知发布者"，右下角多出一个按钮，点 <span class="ui">仍要运行</span>。</li>
+  <li>这时会显示"应用：Kirie-Setup-1.5.1.exe"和"发布者：未知发布者"，右下角多出一个按钮，点 <span class="ui">仍要运行</span>。</li>
 </ol>
 <div class="mock">
   <p class="title">Windows 已保护你的电脑</p>
-  <p class="body">应用：Kirie-Setup-1.5.0.exe<br>发布者：未知发布者</p>
+  <p class="body">应用：Kirie-Setup-1.5.1.exe<br>发布者：未知发布者</p>
   <div class="btns"><span class="btn hl">仍要运行</span><span class="btn">不运行</span></div>
 </div>
 <p class="sub">"未知发布者"的意思是没有签名，不是说文件有病毒。这个提示只在第一次运行安装包时出现，装好后的 Kirie 一般不会再提示。</p>
